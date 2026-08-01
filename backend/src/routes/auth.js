@@ -4,14 +4,14 @@ const jwt     = require('jsonwebtoken');
 
 const router = express.Router();
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const db = req.app.locals.db;
   const { username, password } = req.body;
 
   if (!username || !password)
     return res.status(400).json({ error: 'Username and password required' });
 
-  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim());
+  const user = await db.prepare('SELECT * FROM users WHERE username = $1').get(username.trim());
   if (!user) return res.status(401).json({ error: 'Invalid username or password' });
 
   const valid = bcrypt.compareSync(password, user.password_hash);

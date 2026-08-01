@@ -1,14 +1,13 @@
 const bcrypt = require('bcryptjs');
 
-function runSeed(db) {
+async function runSeed(db) {
   const adminHash   = bcrypt.hashSync('admin123', 10);
   const billingHash = bcrypt.hashSync('bill123',  10);
 
-  const insertUser = db.transaction((u, r, h) => {
-    db.prepare(`INSERT OR IGNORE INTO users (username, role, password_hash) VALUES (?, ?, ?)`).run(u, r, h);
+  await db.transaction(async (tx) => {
+    await tx.prepare(`INSERT INTO users (username, role, password_hash) VALUES ($1, $2, $3) ON CONFLICT (username) DO NOTHING`).run('admin', 'admin', adminHash);
+    await tx.prepare(`INSERT INTO users (username, role, password_hash) VALUES ($1, $2, $3) ON CONFLICT (username) DO NOTHING`).run('billing', 'billing', billingHash);
   });
-  insertUser('admin',   'admin',   adminHash);
-  insertUser('billing', 'billing', billingHash);
 
   const items = [
     { canonical_name:'बटाटा',           base_unit:'kg',    unit_rate:25,  unit_conversions:{},           aliases:['batata','bataata','aloo','alu','potato','aaloo','आलू'] },
@@ -43,19 +42,17 @@ function runSeed(db) {
     { canonical_name:'साबण',               base_unit:'piece', unit_rate:25,  unit_conversions:{dozen:12},   aliases:['sabun','soap','bathing soap','lux','dove','साबुन'] },
   ];
 
-  const seedAll = db.transaction((items) => {
+  await db.transaction(async (tx) => {
     for (const item of items) {
-      const { lastInsertRowid: itemId } = db.prepare(
-        `INSERT INTO items (canonical_name, base_unit, unit_rate, unit_conversions, active) VALUES (?, ?, ?, ?, 1)`
+      const { lastInsertRowid: itemId } = await tx.prepare(
+        `INSERT INTO items (canonical_name, base_unit, unit_rate, unit_conversions, active) VALUES ($1, $2, $3, $4, 1) RETURNING item_id`
       ).run(item.canonical_name, item.base_unit, item.unit_rate, JSON.stringify(item.unit_conversions));
 
       for (const alias of item.aliases) {
-        db.prepare(`INSERT INTO item_aliases (item_id, alias) VALUES (?, ?)`).run(itemId, alias.toLowerCase().trim());
+        await tx.prepare(`INSERT INTO item_aliases (item_id, alias) VALUES ($1, $2)`).run(itemId, alias.toLowerCase().trim());
       }
     }
   });
-
-  seedAll(items);
 
   console.log(`✅  Seeded ${items.length} items, 2 users.`);
   console.log('    admin / admin123  |  billing / bill123');

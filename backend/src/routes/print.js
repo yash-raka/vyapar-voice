@@ -14,7 +14,7 @@ const center = t => ' '.repeat(Math.max(0, Math.floor((W - t.length) / 2))) + t;
 const pr     = (t, w) => String(t).substring(0, w).padEnd(w);
 const pl     = (t, w) => String(t).substring(0, w).padStart(w);
 
-router.post('/', authenticateToken, requireRole('billing'), (req, res) => {
+router.post('/', authenticateToken, requireRole('billing'), async (req, res) => {
   const db = req.app.locals.db;
   const { bill_data } = req.body;
   if (!bill_data) return res.status(400).json({ error: 'bill_data required' });
@@ -60,7 +60,7 @@ router.post('/', authenticateToken, requireRole('billing'), (req, res) => {
   r += SEP + '\n';
 
   if (bill_id) {
-    try { db.prepare(`UPDATE bills SET status='printed', updated_at=datetime('now') WHERE bill_id=?`).run(bill_id); } catch(_){}
+    try { await db.prepare(`UPDATE bills SET status='printed', updated_at=NOW() WHERE bill_id=$1`).run(bill_id); } catch(_){}
   }
 
   res.json({ success: true, preview_text: r, bill_id });

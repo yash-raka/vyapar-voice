@@ -11,10 +11,10 @@ async function startServer() {
 
   // Auto-seed on first run
   const { runSeed } = require('./db/seed');
-  const count = db.prepare('SELECT COUNT(*) AS c FROM users').get();
-  if (!count || count.c === 0) {
+  const count = await db.prepare('SELECT COUNT(*) AS c FROM users').get();
+  if (!count || count.c == 0) {
     console.log('First run — seeding database with sample data...');
-    runSeed(db);
+    await runSeed(db);
   }
 
   // ── Express app ──────────────────────────────────────────────────────────

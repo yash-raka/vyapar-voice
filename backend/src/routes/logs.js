@@ -4,7 +4,7 @@ const { requireRole }       = require('../middleware/roleGuard');
 
 const router = express.Router();
 
-router.get('/', authenticateToken, requireRole('admin'), (req, res) => {
+router.get('/', authenticateToken, requireRole('admin'), async (req, res) => {
   const db = req.app.locals.db;
   const { matched, limit = 500 } = req.query;
 
@@ -12,26 +12,31 @@ router.get('/', authenticateToken, requireRole('admin'), (req, res) => {
   const params = [];
 
   if (matched !== undefined) {
-    sql += ' WHERE l.matched = ?';
     params.push(matched === 'true' ? 1 : 0);
+    sql += ` WHERE l.matched = $${params.length}`;
   }
-  sql += ' ORDER BY l.timestamp DESC LIMIT ?';
+  
   params.push(Math.min(parseInt(limit)||500, 2000));
+  sql += ` ORDER BY l.timestamp DESC LIMIT $${params.length}`;
 
-  const rows = db.prepare(sql).all(...params);
+  const rows = await db.prepare(sql).all(params);
   res.json(rows.map(r => ({ ...r, matched: r.matched === 1 })));
 });
 
-router.post('/', authenticateToken, requireRole('billing'), (req, res) => {
+router.post('/', authenticateToken, requireRole('billing'), async (req, res) => {
   const db = req.app.locals.db;
   const { raw_text, matched = false, item_id = null } = req.body;
   if (!raw_text) return res.status(400).json({ error: 'raw_text required' });
 
-  const { lastInsertRowid } = db.prepare(
-    `INSERT INTO transcript_logs (raw_text, matched, item_id) VALUES (?, ?, ?)`
-  ).run(raw_text.trim(), matched ? 1 : 0, item_id);
+  try {
+    const { lastInsertRowid } = await db.prepare(
+      `INSERT INTO transcript_logs (raw_text, matched, item_id) VALUES ($1, $2, $3) RETURNING log_id`
+    ).run(raw_text.trim(), matched ? 1 : 0, item_id);
 
-  res.status(201).json({ log_id: lastInsertRowid, success: true });
+    res.status(201).json({ log_id: lastInsertRowid, success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to create log' });
+  }
 });
 
 module.exports = router;
