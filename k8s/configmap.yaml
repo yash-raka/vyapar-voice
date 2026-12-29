@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vyaparvoice-config
+  namespace: vyaparvoice
+data:
+  NODE_ENV: "production"
+  PORT: "5000"
+  CLIENT_URL: "http://localhost"
+  AWS_REGION: "ap-south-1"
+  STORAGE_PROVIDER: "cloudinary"
+  S3_BUCKET_NAME: ""
+  SQS_QUEUE_URL: ""
+  SNS_TOPIC_ARN: ""

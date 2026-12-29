@@ -75,8 +75,24 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 5000;
 
+async function attachRedisAdapter(ioInstance) {
+  if (!process.env.REDIS_URL) return;
+  try {
+    const { createClient } = require('redis');
+    const { createAdapter } = require('@socket.io/redis-adapter');
+    const pubClient = createClient({ url: process.env.REDIS_URL });
+    const subClient = pubClient.duplicate();
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    ioInstance.adapter(createAdapter(pubClient, subClient));
+    console.log('✅ Socket.IO Redis adapter connected for horizontal scaling');
+  } catch (err) {
+    console.warn('⚠️ Redis adapter unavailable, using in-memory Socket.IO:', err.message);
+  }
+}
+
 async function start() {
   await connectDB();
+  await attachRedisAdapter(io);
   await seedAll(false);
   server.listen(PORT, () => {
     console.log(`\n🚀 Unified WholeSaleMart + VoicePOS Backend running on http://localhost:${PORT}`);

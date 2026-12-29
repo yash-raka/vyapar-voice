@@ -2,148 +2,194 @@
 
 # 🎙️ VyaparVoice
 
-### **Unified B2B Wholesale E-Commerce & Multilingual AI Voice Billing Platform**
+### **Cloud-Native B2B Wholesale E-Commerce & Multilingual AI Voice Billing Platform**
 
 [![MERN Stack](https://img.shields.io/badge/Stack-MERN-orange?style=for-the-badge)](https://www.mongodb.com/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Express 5](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Socket.IO](https://img.shields.io/badge/Socket.IO-Real--Time-010101?style=for-the-badge&logo=socket.io&logoColor=white)](https://socket.io/)
+[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-Orchestrated-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)](https://kubernetes.io/)
+[![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![AWS](https://img.shields.io/badge/AWS-VPC%20%7C%20S3%20%7C%20SQS%20%7C%20SNS%20%7C%20IAM-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/)
 
-**VyaparVoice** unifies a full-scale **B2B Wholesale Storefront** with a **Multilingual AI Voice Billing POS** (Marathi, Hindi, English) on a single **MongoDB Atlas + Express + React + Node.js** architecture—built for retail shopkeepers, counter billing operators, and store administrators.
+**VyaparVoice** unifies a full-scale **B2B Wholesale Storefront**, a **Multilingual AI Voice Billing POS** (Marathi, Hindi, English), and an **Admin Operations Console**—containerized with **Docker**, orchestrated on **Kubernetes**, and integrated with **AWS (VPC, S3, SQS, SNS, IAM)** provisioned via modular **Terraform**.
 
 </div>
 
 ---
 
-## ✨ Key Highlights
+## ✨ Platform Highlights
 
-- **Three Dedicated Role-Based Portals**:
-  1. **Citizen / Retailer Storefront** (`customer`): Browse wholesale catalog, search in English/Marathi/Hindi, MOQ-enforced cart drawer, UPI checkout & payment proof upload, live Socket.IO order tracking, and self-service order cancellation.
-  2. **Counter Voice Billing POS** (`billing`): Hands-free continuous speech recognition in **Marathi (`mr-IN`)**, **Hindi (`hi-IN`)**, and **English (`en-IN`)**, custom Levenshtein fuzzy matcher, interactive disambiguation cards, automated unit conversions (`bag`, `tin`, `dozen`, `packet`, `gram ↔ kg`), 42-column thermal receipt preview, and POS bill history with delete/reprint.
-  3. **Admin Control Center** (`admin`): Unified Web + POS revenue dashboard, inventory & multilingual alias management, drag-and-drop **Bulk CSV/JSON Import**, B2B order & UPI payment verification, POS bill management, Voice NLP transcript analytics, staff/user management, and store/GST/UPI settings.
-- **Dual Theme System**: Built-in **Light** (Warm Alabaster & Deep Slate) and **Dark** (Midnight Navy-Slate & Warm Amber) themes with a persistent top-right toggle.
-- **Zero-Friction Auto-Seeding**: Automatically seeds default Admin, Billing Staff, and Citizen accounts, **30 multilingual wholesale products**, and store settings on first startup.
+- **Three Role-Based Portals**:
+  1. **Citizen / Retailer Storefront** (`customer`): Multilingual search (English/Marathi/Hindi), MOQ-enforced cart, UPI checkout & payment proof upload, live Socket.IO order tracking, and self-service cancellation.
+  2. **Counter Voice Billing POS** (`billing`): Continuous speech recognition in **Marathi (`mr-IN`)**, **Hindi (`hi-IN`)**, and **English (`en-IN`)**, Levenshtein fuzzy matcher, disambiguation cards, automated unit conversion (`bag`, `tin`, `dozen`, `packet`, `gram ↔ kg`), and 42-column thermal receipt generation.
+  3. **Admin Control Center** (`admin`): Unified Web + POS revenue dashboard, inventory & multilingual alias editor, bulk CSV/JSON import, UPI verification, voice NLP transcript analytics, and staff management.
+- **Cloud-Native & Pluggable AWS Architecture**:
+  - **Containerized Multi-Tier Stack**: Multi-stage Vite → Nginx frontend (`client/Dockerfile`) and hardened non-root Node.js API (`server/Dockerfile`) with `/health` probes.
+  - **Kubernetes Orchestration**: Declarative manifests (`k8s/`) with `Namespace`, `ConfigMap`, `Secret`, `ClusterIP`/`LoadBalancer` Services, and readiness/liveness probes.
+  - **Terraform Infrastructure as Code**: Modular AWS provisioning (`terraform/`) for a multi-AZ VPC, private S3 bucket, SQS event queue + Dead-Letter Queue (DLQ), SNS alerts topic, and least-privilege IAM policy.
+  - **Zero Lock-In Fallbacks**: Environment-driven AWS integration (`STORAGE_PROVIDER=s3`, `SQS_QUEUE_URL`, `SNS_TOPIC_ARN`) falls back cleanly to Cloudinary/base64 and in-memory events when AWS infrastructure is torn down (`terraform destroy`).
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ System & Cloud Architecture
 
 ```mermaid
-flowchart LR
-    subgraph Client ["React 19 + Vite + Tailwind (client/)"]
-        A["Citizen Storefront\n(/shop, /orders, /checkout)"]
-        B["Voice Billing POS\n(/voice-billing, /voice-bills)"]
-        C["Admin Console\n(/admin/*)"]
-        NLP["Voice NLP Engine\n(Web Speech API + Levenshtein)"]
-        B --> NLP
+flowchart TB
+    User(["Browser / Shop Counter / Admin"])
+
+    subgraph K8s ["Kubernetes Cluster (Docker Desktop / Local)"]
+        LB["Service: client (LoadBalancer :80)"]
+        subgraph ClientPod ["Pod: vyaparvoice-client (Nginx 1.27)"]
+            SPA["React 19 + Tailwind SPA\n(Voice NLP + Storefront + Admin)"]
+            Proxy["Nginx Reverse Proxy\n(/api/* & /socket.io/*)"]
+        end
+        SrvSvc["Service: server (ClusterIP :5000)"]
+        subgraph ServerPod ["Pod: vyaparvoice-server (Node 20 Alpine)"]
+            API["Express 5 REST API\n(JWT Auth + RBAC + Rate Limit)"]
+            WS["Socket.IO Real-Time Engine"]
+            AWSMod["Pluggable AWS Adapter\n(server/src/config/aws.js)"]
+        end
+        CM[("ConfigMap & Secrets")]
     end
 
-    subgraph Server ["Express 5 + Socket.IO API (server/)"]
-        API["REST API (/api/*)\nJWT Auth + Role Guards"]
-        WS["Socket.IO\n(Live Orders & POS Alerts)"]
-        PRINT["42-Col Thermal\nReceipt Formatter"]
+    subgraph CloudData ["Managed Database"]
+        Atlas[("MongoDB Atlas\n6 Mongoose Models")]
     end
 
-    DB[("MongoDB Atlas\n6 Mongoose Models")]
-    CDN["Cloudinary\n(Image Upload)"]
+    subgraph AWS ["AWS Cloud (ap-south-1 — Provisioned via Terraform)"]
+        VPC["VPC (10.0.0.0/16)\n2 AZs: Public/Private Subnets + IGW + SG"]
+        S3[("Amazon S3\nMedia & UPI Proofs\n(Private + SSE)")]
+        SQS["Amazon SQS\nOrder/Bill Event Queue\n+ Dead-Letter Queue"]
+        SNS["Amazon SNS\nOrder & POS Alerts Topic"]
+        IAM["IAM Least-Privilege User\n(S3 + SQS + SNS Policy)"]
+    end
 
-    A <--> API
-    B <--> API
-    C <--> API
-    Client <--> WS
-    API <--> DB
-    API --> PRINT
-    API --> CDN
+    User -->|HTTP / WebSocket| LB --> SPA
+    SPA --> Proxy --> SrvSvc --> API
+    API <--> WS
+    API <--> Atlas
+    CM -.-> ServerPod
+    API --> AWSMod
+    AWSMod -->|PutObject| S3
+    AWSMod -->|SendMessage| SQS
+    AWSMod -->|Publish| SNS
+    IAM -.->|Least-Privilege Policy| S3
+    IAM -.-> SQS
+    IAM -.-> SNS
 ```
+
+---
+
+## 📸 Application & Cloud Showcase
+
+### Application Portals
+
+| Landing & Role Portal | Wholesale Product Catalog |
+| :---: | :---: |
+| ![Landing Portal](docs/images/landing-portal.png) | ![Wholesale Catalog](docs/images/wholesale-catalog.png) |
+| **Multilingual AI Voice Billing POS** | **Admin Unified Operations Dashboard** |
+| ![AI Voice Billing POS](docs/images/voice-billing-pos.png) | ![Admin Dashboard](docs/images/admin-dashboard.png) |
+
+### AWS Infrastructure Verification (Provisioned via Terraform, Consumed by Kubernetes)
+
+| Amazon S3 — Live Upload from Kubernetes Pod (`provider: s3`) | Amazon SQS — Async Event Queue & Dead-Letter Queue |
+| :---: | :---: |
+| ![AWS S3 Bucket](docs/images/aws-s3-bucket.png) | ![AWS SQS Queues](docs/images/aws-sqs-queues.png) |
 
 ---
 
 ## 🎙️ Multilingual Voice NLP Pipeline
 
-VyaparVoice's client-side NLP engine (`client/src/utils/voiceParser.js`) processes spoken transcripts in real time:
+VyaparVoice's real-time NLP engine (`client/src/utils/voiceParser.js`) handles mixed Marathi, Hindi, Hinglish, and English voice commands:
 
-1. **Voice Command Detection** (Marathi, Hindi, English + Devanagari):
-   - `cancel last` / `mageel kaadh` / `मागचा काढ` → removes the last line item
-   - `remove [item]` / `kaadh [item]` / `हटाओ [item]` → removes a specific item
-   - `clear bill` / `navi bill` / `बिल क्लिअर` → resets the active bill
-2. **Multilingual Number & Unit Parsing**:
-   - Supports English, Marathi, Hindi, and Devanagari numbers (`ek`/`एक` → `1`, `shambhar`/`शंभर` → `100`, `ardha`/`अर्धा` → `0.5`, `dhed`/`दीड` → `1.5`).
-   - Maps units (`kilo`/`किलो` → `kg`, `darjan`/`डझन` → `dozen`, `bora`/`पोतं` → `bag`, `tin`, `packet`) and converts to each product's base unit.
-3. **Levenshtein Fuzzy Matching & Disambiguation**:
-   - Matches spoken queries against product canonical names and multilingual aliases (Devanagari + Romanized) with substring boosting and a `0.45` similarity threshold.
-   - When top candidates are close in confidence, presents an interactive **Disambiguation Card** with confidence bars.
-4. **Transcript Analytics**:
-   - Logs every utterance (matched/unmatched, confidence, language) to MongoDB (`TranscriptLog`) for admin review.
+1. **Intent & Command Detection**: `cancel last` / `mageel kaadh` / `मागचा काढ` removes the last line item; `remove [item]` / `हटाओ [item]` removes a specific item; `clear bill` / `बिल क्लिअर` resets the bill.
+2. **Multilingual Number & Unit Parsing**: Normalizes spoken Devanagari and Romanized numbers (`ek`/`एक` → `1`, `ardha`/`अर्धा` → `0.5`, `dhed`/`दीड` → `1.5`, `shambhar`/`शंभर` → `100`) and converts units (`kilo`/`किलो` → `kg`, `darjan`/`डझन` → `dozen`, `bora`/`पोतं` → `bag`, `tin`, `packet`).
+3. **Levenshtein Fuzzy Matching & Disambiguation**: Matches transcripts against canonical product names and multilingual aliases with a `0.45` similarity threshold, surfacing interactive disambiguation cards when top matches are close.
+4. **Transcript Analytics**: Logs utterance match rates, confidence scores, and language distribution to MongoDB (`TranscriptLog`).
 
 ---
 
-## 📁 Monorepo Structure
+## 📁 Repository Structure
 
 ```text
 vyaparvoice/
-├── package.json                  # Root monorepo scripts (dev:server, dev:client, build:client, seed)
-├── .gitignore
-├── README.md
-├── server/                       # Express 5 + Mongoose 9 + Socket.IO Backend
-│   ├── server.js                 # App entry point, middleware, Socket.IO & auto-seed
-│   ├── .env.example              # Environment template
+├── client/                         # React 19 + Vite + Tailwind + Zustand Frontend
+│   ├── Dockerfile                  # Multi-stage Vite build -> Nginx 1.27 Alpine
+│   ├── nginx.conf                  # SPA routing + /api & /socket.io reverse proxy
+│   └── src/                        # Storefront, Voice POS, Admin Console & voiceParser.js
+├── server/                         # Express 5 + Mongoose 9 + Socket.IO Backend
+│   ├── Dockerfile                  # Non-root Node 20 Alpine production container
+│   ├── server.js                   # App entry point, health probes, Socket.IO & auto-seed
 │   └── src/
-│       ├── config/               # db.js (MongoDB Atlas), cloudinary.js, socket.js
-│       ├── controllers/          # auth, product, order, bill, log, admin, upload
-│       ├── middleware/           # authenticateToken, requireRole, rateLimiter, upload
-│       ├── models/               # User, Product, Order, Bill, TranscriptLog, Settings
-│       ├── routes/               # REST API route modules
-│       └── scripts/              # seedAll.js (users, 30 products, settings)
-└── client/                       # React 19 + Vite + Tailwind + Zustand Frontend
-    ├── index.html
-    ├── vite.config.js
-    ├── tailwind.config.js
-    └── src/
-        ├── api/                  # Axios instance with JWT refresh interceptor
-        ├── components/           # admin/, common/, layout/, shop/, voice/
-        ├── hooks/                # useVoice.js (Web Speech API), useBill.js
-        ├── pages/                # 13 storefront/POS/auth pages + 9 admin/ pages
-        ├── store/                # authStore.js, cartStore.js, themeStore.js
-        └── utils/                # voiceParser.js, formatPrice.js, constants.js
+│       ├── config/                 # db.js (MongoDB Atlas), aws.js (S3/SQS/SNS), cloudinary.js, socket.js
+│       ├── controllers/            # auth, product, order, bill, log, admin, upload
+│       ├── middleware/             # authenticateToken, requireRole, rateLimiter, upload
+│       ├── models/                 # User, Product, Order, Bill, TranscriptLog, Settings
+│       ├── routes/                 # REST API route modules
+│       └── scripts/                # seedAll.js (users, 30 multilingual products, settings)
+├── k8s/                            # Kubernetes Manifests (Docker Desktop / EKS-ready)
+│   ├── namespace.yaml              # Dedicated vyaparvoice namespace
+│   ├── configmap.yaml              # Environment & AWS resource configuration
+│   ├── secret.example.yaml         # Secret template for DB, JWT & AWS keys
+│   ├── server-deployment.yaml      # Express Deployment (readiness/liveness probes) + Service
+│   ├── client-deployment.yaml      # Nginx SPA Deployment + LoadBalancer Service
+│   └── ingress.yaml                # Ingress routing rules (/api, /socket.io, /)
+├── terraform/                      # Modular AWS Infrastructure as Code
+│   ├── providers.tf                # AWS provider (~> 5.70) & default resource tags
+│   ├── variables.tf                # Region, project, environment & VPC CIDR variables
+│   ├── vpc.tf                      # 2-AZ VPC, public/private subnets, IGW & Security Group
+│   ├── s3_sqs_sns.tf               # Private S3 bucket, SQS queue + DLQ & SNS alerts topic
+│   ├── iam.tf                      # Least-privilege IAM user & scoped S3/SQS/SNS policy
+│   └── outputs.tf                  # Resource IDs, ARNs & generated app credentials
+├── docker-compose.yml              # Local multi-container stack (client + server)
+└── docs/images/                    # Curated platform & AWS Console screenshots
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Deployment & Quick Start
 
 ### Prerequisites
-- **Node.js** v18+
-- **MongoDB Atlas** cluster URI
+- **Node.js** v20+ & **MongoDB Atlas** cluster URI
+- **Docker Desktop** (with Kubernetes enabled for K8s deployment)
+- **Terraform** v1.6+ & **AWS CLI** (for AWS infrastructure provisioning)
 
-### 1. Install Dependencies
+### Option 1 — Run with Docker Compose (`http://localhost:3000`)
+Configure `server/.env` from [server/.env.example](server/.env.example), then run:
+```powershell
+docker compose up -d --build
+```
+
+### Option 2 — Deploy on Local Kubernetes (`http://localhost`)
+```powershell
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/configmap.yaml
+kubectl create secret generic vyaparvoice-secrets -n vyaparvoice --from-env-file=server/.env
+kubectl apply -f k8s/server-deployment.yaml
+kubectl apply -f k8s/client-deployment.yaml
+kubectl get all -n vyaparvoice
+```
+
+### Option 3 — Provision AWS Infrastructure with Terraform
+```powershell
+cd terraform
+terraform init
+terraform plan
+terraform apply
+
+# Connect local Kubernetes to provisioned AWS S3, SQS & SNS:
+# Update k8s/configmap.yaml with terraform outputs and create vyaparvoice-aws-secrets
+
+# Tear down all AWS resources cleanly when finished:
+terraform destroy
+```
+
+### Option 4 — Standard Local Development
 ```powershell
 npm run install:all
-```
-
-### 2. Configure Environment Variables
-Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`:
-
-```env
-# server/.env
-NODE_ENV=development
-PORT=5000
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/wholesale_db?retryWrites=true&w=majority
-JWT_ACCESS_SECRET=your_access_secret
-JWT_REFRESH_SECRET=your_refresh_secret
-CLIENT_URL=http://localhost:5173
-```
-
-### 3. Run Locally
-Open two terminals from the repository root:
-
-```powershell
-# Terminal 1 — Backend API (http://localhost:5000)
-npm run dev:server
-
-# Terminal 2 — Frontend App (http://localhost:5173)
-npm run dev:client
+npm run dev:server   # Terminal 1: API on http://localhost:5000
+npm run dev:client   # Terminal 2: UI on http://localhost:5173
 ```
 
 ---
@@ -168,12 +214,13 @@ Use the **Quick Demo Login** cards on `/login` or sign in manually:
 | **Products** | `/api/products` | `GET /`, `GET /voice-catalog`, `GET /slug/:slug`, `POST /`, `POST /bulk`, `PUT /:id`, `DELETE /:id` |
 | **Orders** | `/api/orders` | `POST /`, `GET /my-orders`, `PUT /:id/cancel`, `POST /:id/payment-proof`, `GET /admin/all`, `PUT /:id/status`, `PUT /:id/verify-payment`, `DELETE /:id` |
 | **Voice Bills** | `/api/bills` | `POST /`, `GET /`, `GET /:id`, `PUT /:id`, `POST /:id/print`, `DELETE /:id` |
-| **Voice Logs** | `/api/logs` | `POST /`, `GET /` (with match-rate & language analytics) |
-| **Admin** | `/api/admin` | `GET /dashboard`, `GET /users`, `POST /users`, `PUT /users/:id/toggle`, `DELETE /users/:id`, `GET/PUT /settings` |
-| **Uploads** | `/api/upload` | `POST /` (Cloudinary with base64 fallback) |
+| **Voice Logs** | `/api/logs` | `POST /`, `GET /` (match-rate & language analytics) |
+| **Admin** | `/api/admin` | `GET /dashboard`, `GET /users`, `POST /users`, `PUT /users/:id/toggle`, `DELETE /:id`, `GET/PUT /settings` |
+| **Uploads** | `/api/upload` | `POST /` (AWS S3 when `STORAGE_PROVIDER=s3`, Cloudinary/base64 fallback) |
+| **Health** | `/api/health` | `GET /api/health`, `GET /health` (Kubernetes readiness/liveness probe) |
 
 ---
 
 <div align="center">
-Built with ❤️ using the MERN Stack • <strong>VyaparVoice</strong>
+Built with <strong>MERN • Docker • Kubernetes • Terraform • AWS</strong> • <strong>VyaparVoice</strong>
 </div>

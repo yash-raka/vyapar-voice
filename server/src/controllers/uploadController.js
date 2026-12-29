@@ -1,5 +1,6 @@
 const streamifier = require('streamifier');
 const cloudinary = require('../config/cloudinary');
+const { uploadToS3 } = require('../config/aws');
 
 exports.uploadImage = async (req, res) => {
   try {
@@ -8,6 +9,22 @@ exports.uploadImage = async (req, res) => {
     }
 
     const folder = req.query.folder || 'wholesalemart';
+
+    // Pluggable AWS S3 storage (active when STORAGE_PROVIDER=s3)
+    if (process.env.STORAGE_PROVIDER === 's3') {
+      try {
+        const safeName = (req.file.originalname || 'upload').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const key = `${folder}/${Date.now()}-${safeName}`;
+        const s3Result = await uploadToS3(req.file.buffer, key, req.file.mimetype);
+        return res.json({
+          url: s3Result.url,
+          publicId: s3Result.publicId,
+          provider: 's3',
+        });
+      } catch (s3Err) {
+        console.warn('S3 upload failed, falling back to inline data URI:', s3Err.message);
+      }
+    }
 
     try {
       const result = await new Promise((resolve, reject) => {

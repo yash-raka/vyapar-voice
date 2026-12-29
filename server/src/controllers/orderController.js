@@ -1,6 +1,7 @@
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Settings = require('../models/Settings');
+const { publishEvent, publishAlert } = require('../config/aws');
 
 exports.createOrder = async (req, res) => {
   try {
@@ -76,6 +77,17 @@ exports.createOrder = async (req, res) => {
         totalAmount: order.pricing.totalAmount,
       });
     }
+
+    publishEvent('ORDER_CREATED', {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      customerName: req.user.businessName || req.user.fullName,
+      totalAmount: order.pricing.totalAmount,
+    });
+    publishAlert(
+      `New B2B Order ${order.orderNumber}`,
+      `Order ${order.orderNumber} placed by ${req.user.businessName || req.user.fullName} for INR ${order.pricing.totalAmount}`
+    );
 
     res.status(201).json({ order });
   } catch (err) {

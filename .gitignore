@@ -4,3 +4,10 @@ build/
 .env
 *.log
 .DS_Store
+
+# Terraform & Kubernetes secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+k8s/secret.yaml

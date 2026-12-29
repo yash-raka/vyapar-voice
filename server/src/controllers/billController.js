@@ -1,6 +1,7 @@
 const Bill = require('../models/Bill');
 const Product = require('../models/Product');
 const Settings = require('../models/Settings');
+const { publishEvent, publishAlert } = require('../config/aws');
 
 exports.createBill = async (req, res) => {
   try {
@@ -78,6 +79,17 @@ exports.createBill = async (req, res) => {
         total: bill.total,
       });
     }
+
+    publishEvent('BILL_CREATED', {
+      billId: bill._id,
+      billNumber: bill.billNumber,
+      customerName: bill.customerName,
+      total: bill.total,
+    });
+    publishAlert(
+      `New Voice Bill ${bill.billNumber}`,
+      `POS Bill ${bill.billNumber} for ${bill.customerName}: INR ${bill.total}`
+    );
 
     res.status(201).json({ bill });
   } catch (err) {
