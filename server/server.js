@@ -23,14 +23,22 @@ const server = http.createServer(app);
 
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
-];
+].filter(Boolean);
+
+const corsOrigin = (origin, callback) => {
+  if (!origin || allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Not allowed by CORS'));
+};
 
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: corsOrigin,
     credentials: true,
   },
 });
@@ -41,13 +49,28 @@ socketSetup(io);
 app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: corsOrigin,
     credentials: true,
   })
 );
 app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Ensure MongoDB connection and initial seed on serverless cold starts (e.g., Vercel)
+let seeded = false;
+app.use(async (_req, _res, next) => {
+  try {
+    await connectDB();
+    if (!seeded) {
+      seeded = true;
+      await seedAll(false);
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
@@ -94,6 +117,7 @@ async function start() {
   await connectDB();
   await attachRedisAdapter(io);
   await seedAll(false);
+  seeded = true;
   server.listen(PORT, () => {
     console.log(`\n🚀 Unified WholeSaleMart + VoicePOS Backend running on http://localhost:${PORT}`);
     console.log(`   Admin:    admin@mystore.com / Admin@123456 (or username: admin)`);
@@ -102,7 +126,11 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = app;
